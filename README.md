@@ -192,6 +192,11 @@ Letters are named by the Latin glyph on the key. Scancodes match UKNCBTL's own
 | `cartN detach`, `cartN d` | Detach the ROM cartridge from slot `N` |
 | `screen [FILE]` | Save a black-and-white screenshot as PNG (default filename: timestamp) |
 | `screentext [FILE]` | OCR the screen to text; print to the console, or write it to `FILE` (UTF-8) |
+| `wavsave start FILE` | Start recording sound to `FILE` (16-bit PCM, 22050 Hz, mono; truncates an existing file) |
+| `wavsave stop` | Stop sound recording and finalize the WAV file |
+
+`wavsave` records the emulated sound output (currently the beeper) while the emulator is running
+frames. Exiting the debugger finalizes an active recording automatically.
 
 `screentext` recognizes each 8×11 character cell against the machine's current and standard
 fonts, translating the result through the UKNC KOI8-R character set to Unicode — so Latin,

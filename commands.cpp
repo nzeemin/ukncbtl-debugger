@@ -514,6 +514,8 @@ void CmdShowHelp(const ConsoleCommandParams& /*params*/)
         L"  cartN detach, cartN d  Detach ROM cartridge from slot N; N=1..2\n"
         L"  screen [FILE]  Save black/white screenshot as FILE (PNG); default filename from timestamp\n"
         L"  screentext [FILE]  OCR the screen to text; print to console, or write to FILE\n"
+        L"  wavsave start FILE  Start recording sound to WAV file (16-bit PCM, 22050 Hz, mono)\n"
+        L"  wavsave stop   Stop recording and finalize the WAV file\n"
         L"  kd KEY, key down KEY    Press and hold KEY\n"
         L"  ku KEY, key up KEY      Release KEY\n"
         L"  k KEY, key KEY          Click KEY: press, wait, release\n"
@@ -853,6 +855,50 @@ void CmdStateLoad(const ConsoleCommandParams& params)
         std::wcout << L"Loaded state " << params.paramFilename << std::endl;
     else
         std::wcout << L"FAILED to load state " << params.paramFilename << std::endl;
+}
+
+static std::wstring g_WavSaveFileName;
+
+// "wavsave start FILE"/"wavsave stop": record sound output to 16-bit PCM mono WAV.
+void CmdWavSaveStart(const ConsoleCommandParams& params)
+{
+    if (Emulator_IsWavSaving())
+    {
+        std::wcout << L"FAILED to start WAV recording: recording is already active." << std::endl;
+        return;
+    }
+
+    std::string filename = WStringToNarrowString(params.paramFilename);
+    if (!Emulator_WavSaveStart(filename))
+    {
+        std::wcout << L"FAILED to start WAV recording " << params.paramFilename << std::endl;
+        return;
+    }
+
+    g_WavSaveFileName = params.paramFilename;
+    std::wcout << L"Recording sound to " << params.paramFilename << std::endl;
+}
+
+void CmdWavSaveStop(const ConsoleCommandParams& /*params*/)
+{
+    if (!Emulator_IsWavSaving())
+    {
+        std::wcout << L"FAILED to stop WAV recording: no active recording." << std::endl;
+        return;
+    }
+
+    uint32_t sampleCount = Emulator_GetWavSaveSampleCount();
+    bool ok = Emulator_WavSaveStop();
+    if (!ok)
+    {
+        std::wcout << L"FAILED to save WAV recording " << g_WavSaveFileName << std::endl;
+        return;
+    }
+
+    double seconds = (double)sampleCount / SAMPLERATE;
+    std::wcout << L"Saved WAV recording " << g_WavSaveFileName
+               << L" (" << sampleCount << L" samples, "
+               << std::fixed << std::setprecision(2) << seconds << L" sec)" << std::endl;
 }
 
 // "disk1 attach FILE" .. "disk4 attach FILE" -- the slot digit is the 5th
@@ -1535,6 +1581,9 @@ const ConsoleCommandStruct ConsoleCommands[] =
 
     { L"screentext", ARGINFO_OPT_FILENAME, CmdScreenText },
     { L"screen",  ARGINFO_OPT_FILENAME, CmdScreenshot },
+
+    { L"wavsave start", ARGINFO_FILENAME, CmdWavSaveStart },   // wavsave start FILENAME
+    { L"wavsave stop",  ARGINFO_NONE,     CmdWavSaveStop },    // wavsave stop
 
     { L"key down", ARGINFO_FILENAME, CmdKeyDown },   // key down KEY, key down MOD+KEY
     { L"kd",       ARGINFO_FILENAME, CmdKeyDown },   // kd KEY, kd MOD+KEY

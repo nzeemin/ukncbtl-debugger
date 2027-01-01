@@ -4,6 +4,7 @@
 #include "ukncbtldebug.h"
 #include "Emulator.h"
 #include "emubase/Emubase.h"
+#include "util/WavPcmFile.h"
 
 
 //////////////////////////////////////////////////////////////////////
@@ -23,6 +24,10 @@ uint16_t m_wEmulatorTempPPUBreakpoint = 0177777;
 
 static bool m_okEmulatorSound = false;
 static bool m_okEmulatorSoundAY = false;
+
+static WavPcmFile m_WavSaveFile;
+static bool m_okWavSaving = false;
+static bool m_okWavSaveError = false;
 
 static int m_nTickCount = 0;
 static uint32_t m_dwEmulatorUptime = 0;  // UKNC uptime, seconds, from turn on or reset, increments every 25 frames
@@ -147,6 +152,9 @@ void Emulator_Done()
     //    Settings_SetDebugBreakpoint(i, false, i < m_wEmulatorPPUBpsCount ? m_EmulatorPPUBps[i] : 0177777);
 
     CProcessor::Done();
+
+    if (m_okWavSaving)
+        Emulator_WavSaveStop();
 
     g_pBoard->SetSoundGenCallback(nullptr);
 
@@ -780,7 +788,11 @@ void Emulator_ProcessKeyEvent()
 
 void CALLBACK Emulator_FeedDAC(unsigned short l, unsigned short r)
 {
-    //
+    if (!m_okWavSaving || m_okWavSaveError)
+        return;
+
+    if (!m_WavSaveFile.WriteSample((uint16_t)l))
+        m_okWavSaveError = true;
 }
 
 void Emulator_SetSound(bool enable)
@@ -788,7 +800,7 @@ void Emulator_SetSound(bool enable)
     m_okEmulatorSound = enable;
     if (g_pBoard != nullptr)
     {
-        if (enable)
+        if (enable || m_okWavSaving)
             g_pBoard->SetSoundGenCallback(Emulator_FeedDAC);
         else
             g_pBoard->SetSoundGenCallback(nullptr);
@@ -802,6 +814,53 @@ void Emulator_SetSoundAY(bool enable)
     {
         g_pBoard->SetSoundAY(m_okEmulatorSoundAY);
     }
+}
+
+bool Emulator_WavSaveStart(const std::string& sFilePath)
+{
+    if (m_okWavSaving)
+        return false;
+    if (!m_WavSaveFile.Create(sFilePath, SAMPLERATE))
+        return false;
+
+    m_okWavSaving = true;
+    m_okWavSaveError = false;
+    if (g_pBoard != nullptr)
+        g_pBoard->SetSoundGenCallback(Emulator_FeedDAC);
+    return true;
+}
+
+bool Emulator_WavSaveStop()
+{
+    if (!m_okWavSaving)
+        return false;
+
+    m_okWavSaving = false;
+    if (g_pBoard != nullptr)
+    {
+        if (m_okEmulatorSound)
+            g_pBoard->SetSoundGenCallback(Emulator_FeedDAC);
+        else
+            g_pBoard->SetSoundGenCallback(nullptr);
+    }
+
+    bool closed = m_WavSaveFile.Close();
+    return closed && !m_okWavSaveError;
+}
+
+bool Emulator_IsWavSaving()
+{
+    return m_okWavSaving;
+}
+
+const std::string& Emulator_GetWavSaveFileName()
+{
+    return m_WavSaveFile.GetFileName();
+}
+
+uint32_t Emulator_GetWavSaveSampleCount()
+{
+    return m_WavSaveFile.GetSampleCount();
 }
 
 

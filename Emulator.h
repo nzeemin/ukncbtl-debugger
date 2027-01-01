@@ -40,6 +40,11 @@ void Emulator_RemoveAllBreakpoints(bool okCpuPpu);
 
 void Emulator_SetSound(bool enable);
 void Emulator_SetSoundAY(bool enable);
+bool Emulator_WavSaveStart(const std::string& sFilePath);
+bool Emulator_WavSaveStop();
+bool Emulator_IsWavSaving();
+const std::string& Emulator_GetWavSaveFileName();
+uint32_t Emulator_GetWavSaveSampleCount();
 void Emulator_Start();
 void Emulator_Stop();
 void Emulator_Reset();
