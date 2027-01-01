@@ -97,6 +97,17 @@ void PrintRegisterLine(LPCTSTR strName, uint16_t value)
     std::wcout << L"  " << strName << L" " << bufOctal << L"  " << bufBinary << std::endl;
 }
 
+// Print an I/O port register: address, octal value and name -- one line
+void PrintPortRegisterLine(uint16_t address, uint16_t value, LPCTSTR strName)
+{
+    TCHAR bufAddr[7];
+    PrintOctalValue(bufAddr, address);
+    TCHAR bufValue[7];
+    PrintOctalValue(bufValue, value);
+
+    std::wcout << L"  " << bufAddr << L"  " << bufValue << L"  " << strName << std::endl;
+}
+
 // Print one disassembled instruction line.
 // okShort: omit the raw opcode-word column (mirrors the "D" vs "d" command).
 void PrintDisassembleLine(uint16_t address, uint16_t value, LPCTSTR instr, LPCTSTR args, bool okShort)
@@ -564,6 +575,50 @@ void CmdPrintAllRegisters(const ConsoleCommandParams& /*params*/)
     std::wcout << ((pProc->GetPSW() & PSW_T) != 0 ? 1 : 0);
     Console_ColorReset();
     std::wcout << L"]" << std::endl;
+}
+
+// "r ext"/"regs ext": show the I/O port registers of the current processor.
+// Mirrors the ports list from the GUI debugger's DebugView_DrawPorts; the
+// PPU timer registers have no memory-mapped address of their own, so they
+// are read via the board's GetTimer*View accessors.
+void CmdPrintExtendedRegisters(const ConsoleCommandParams& /*params*/)
+{
+    CProcessor* pProc = GetCurrentProcessor();
+    const CMemoryController* pMemCtl = pProc->GetMemoryControllerConst();
+
+    if (m_okCurrentProc)  // CPU
+    {
+        static const struct { uint16_t address; LPCTSTR name; } ports[] =
+        {
+            { 0176640, _T("Plane address register") },
+            { 0176642, _T("Plane 1 & 2 data register") },
+        };
+        for (const auto& port : ports)
+            PrintPortRegisterLine(port.address, pMemCtl->GetPortView(port.address), port.name);
+    }
+    else  // PPU
+    {
+        static const struct { uint16_t address; LPCTSTR name; } ports[] =
+        {
+            { 0177010, _T("Plane address register") },
+            { 0177012, _T("Plane 0 data register") },
+            { 0177014, _T("Plane 1 & 2 data register") },
+            { 0177016, _T("Sprite color") },
+            { 0177020, _T("Background color 1") },
+            { 0177022, _T("Background color 2") },
+            { 0177024, _T("Pixel byte") },
+            { 0177026, _T("Plane mask") },
+            { 0177054, _T("Address space control") },
+            { 0177700, _T("Keyboard status") },
+            { 0177716, _T("System control register") },
+        };
+        for (const auto& port : ports)
+            PrintPortRegisterLine(port.address, pMemCtl->GetPortView(port.address), port.name);
+
+        PrintPortRegisterLine(0177710, g_pBoard->GetTimerStateView(), _T("Timer state"));
+        PrintPortRegisterLine(0177712, g_pBoard->GetTimerReloadView(), _T("Timer reload"));
+        PrintPortRegisterLine(0177714, g_pBoard->GetTimerValueView(), _T("Timer value"));
+    }
 }
 
 // Print "Floppy engine: ON/off" and the per-drive attach/read-only list.
@@ -1415,6 +1470,8 @@ const ConsoleCommandStruct ConsoleCommands[] =
     { L"h",     ARGINFO_NONE,    CmdShowHelp },
 
     { L"p",     ARGINFO_NONE,    CmdSwitchCpuPpu },
+    { L"r ext",    ARGINFO_NONE, CmdPrintExtendedRegisters },      // r ext
+    { L"regs ext", ARGINFO_NONE, CmdPrintExtendedRegisters },      // regs ext
     { L"r",     ARGINFO_REG_OCT, CmdSetRegisterValue },          // rN=XXXXXX
     { L"r",     ARGINFO_REG,     CmdPrintRegister },              // rN
     { L"rps=",  ARGINFO_OCT,     CmdSetRegisterPSW },             // rps=XXXXXX
