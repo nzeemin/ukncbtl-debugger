@@ -936,6 +936,41 @@ void CmdScreenText(const ConsoleCommandParams& params)
         std::wcout << L"FAILED to save screen text " << params.paramFilename << std::endl;
 }
 
+// "ms ADDR=VALUE [bytes]"/"memset": write VALUE to memory at ADDR.
+// Ported from ConsoleView_CmdSetMemoryAtAddress; only writable RAM types
+// are accepted, as in the original. With "bytes", writes one byte (the low
+// 8 bits of VALUE) instead of a word.
+void CmdSetMemory(const ConsoleCommandParams& params)
+{
+    uint16_t address = params.paramOct1;
+    uint16_t value = params.paramOct2;
+    bool okBytes = (params.paramFlags & MEMFLAG_BYTES) != 0;
+
+    CProcessor* pProc = GetCurrentProcessor();
+    CMemoryController* pMemCtl = pProc->GetMemoryController();
+    bool okHaltMode = pProc->IsHaltMode();
+
+    int addrtype;
+    pMemCtl->GetWordView(address, okHaltMode, false, &addrtype);
+    if (addrtype != ADDRTYPE_RAM0 && addrtype != ADDRTYPE_RAM1 &&
+        addrtype != ADDRTYPE_RAM2 && addrtype != ADDRTYPE_RAM12)
+    {
+        std::wcout << L" Can't change memory value for this memory type." << std::endl;
+        return;
+    }
+
+    if (okBytes)
+        pMemCtl->SetByte(address, okHaltMode, (uint8_t)value);
+    else
+        pMemCtl->SetWord(address, okHaltMode, value);
+
+    TCHAR bufAddr[7];
+    PrintOctalValue(bufAddr, address);
+    TCHAR bufValue[7];
+    PrintOctalValue(bufValue, okBytes ? (uint16_t)(value & 0xFF) : value);
+    std::wcout << L"Memory at " << bufAddr << L" set to " << bufValue << std::endl;
+}
+
 // "memory"/"m": optional address (default PC), then any combination of
 // postfix modifiers ("bytes", "hex", "nochars") in any order, e.g.
 // "m", "m100260", "memory 100260 bytes hex", "m hex nochars".
@@ -1458,10 +1493,10 @@ const ConsoleCommandStruct ConsoleCommands[] =
     { L"t",     ARGINFO_OCT,     CmdTraceLogWithMask },           // tXXXXXX
     { L"trace", ARGINFO_NONE,    CmdTraceLogOnOff },              // trace
     { L"t",     ARGINFO_NONE,    CmdTraceLogOnOff },              // t
+    { L"memset", ARGINFO_OCT_EQ_OCT,    CmdSetMemory },       // memset ADDR=VALUE [bytes]
+    { L"ms",     ARGINFO_OCT_EQ_OCT,    CmdSetMemory },       // ms ADDR=VALUE [bytes]
     { L"memory", ARGINFO_OCT_MODIFIERS, CmdShowMemory },      // memory [XXXXXX] [bytes] [hex] [nochars]
     { L"m",      ARGINFO_OCT_MODIFIERS, CmdShowMemory },      // m[XXXXXX] [bytes] [hex] [nochars]
-    //{ L"memset", ARGINFO_OCT_EQ_OCT,    CmdSetMemory },       // memset ADDR=VALUE [bytes]
-    //{ L"ms",     ARGINFO_OCT_EQ_OCT,    CmdSetMemory },       // ms ADDR=VALUE [bytes]
 
     { L"continue frames ", ARGINFO_DEC, CmdRunFrames },             // continue frames N (decimal)
     { L"cf",    ARGINFO_DEC,    CmdRunFrames },                     // cfN (decimal)
