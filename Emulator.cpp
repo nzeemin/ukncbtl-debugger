@@ -97,18 +97,20 @@ bool Emulator_Init()
 
     // Load ROM file
     memset(buffer, 0, 32768);
-    FILE* fpRomFile = ::fopen("uknc_rom.bin", "rb");
+    std::string romPath = (fs::path(g_romDir) / "uknc_rom.bin").string();
+    std::basic_string<TCHAR> romPathT = NarrowStringToTString(romPath);
+    FILE* fpRomFile = ::fopen(romPath.c_str(), "rb");
     if (fpRomFile == nullptr)
     {
-        AlertWarning(_T("Could not open ROM file uknc_rom.bin"));
+        AlertWarning((_T("Could not open ROM file ") + romPathT).c_str());
         return false;
     }
     size_t bytesToRead = 32256;
     size_t dwBytesRead = ::fread(buffer, 1, bytesToRead, fpRomFile);
+    ::fclose(fpRomFile);
     if (dwBytesRead != bytesToRead)
     {
-        ::fclose(fpRomFile);
-        AlertWarning(_T("Could not read ROM file data uknc_rom.bin"));
+        AlertWarning((_T("Could not read ROM file data ") + romPathT).c_str());
         return false;
     }
 

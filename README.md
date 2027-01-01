@@ -42,15 +42,19 @@ On Windows, open `ukncbtldebug.sln` in Visual Studio 2022.
 
 ### ROM file
 
-The emulator boots from the UKNC system ROM, expected as `uknc_rom.bin` (32 KB) in the directory
-you run the debugger from. If the file is missing or short, the debugger reports it and fails to
-initialize rather than crashing.
+The emulator boots from the UKNC system ROM, expected as `uknc_rom.bin` (at least 32256 bytes) in
+the directory you run the debugger from, or in the directory given by `--romdir`. If the file is
+missing or short, the debugger reports the full path it tried and fails to initialize rather than
+crashing.
 
 ## Running
 
 ```sh
-./ukncbtldebug
+./ukncbtldebug                        # look for uknc_rom.bin in the current directory
+./ukncbtldebug --romdir /path/to/roms # look for uknc_rom.bin in that directory instead
 ```
+
+`--romdir DIR` takes a separate argument (not `--romdir=DIR`).
 
 On startup the debugger drops into a command prompt showing the current processor and its PC in
 octal, e.g. `PPU:000000>`. Type `h` for the command list.
@@ -59,7 +63,7 @@ octal, e.g. `PPU:000000>`. Type `h` for the command list.
 
 ```
 $ ./ukncbtldebug
-BKBTL emulator console debugger [...]
+UKNCBTL emulator console debugger [...]
 Use 'h' command to show help.
 PPU:000000> disk1 attach rt11.dsk
 Attached disk1: rt11.dsk

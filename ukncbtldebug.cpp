@@ -24,8 +24,7 @@ bool ParseCommandLine(std::vector<std::wstring>& wargs);
 //////////////////////////////////////////////////////////////////////
 // Globals
 
-#define OPTIONCHAR L'/'
-#define OPTIONSTR L"/"
+std::wstring g_romDir;  // Directory to look for uknc_rom.bin in; empty = current directory
 
 
 //////////////////////////////////////////////////////////////////////
@@ -33,7 +32,7 @@ bool ParseCommandLine(std::vector<std::wstring>& wargs);
 
 void PrintWelcome()
 {
-    std::wcout << L"BKBTL emulator console debugger [" << __DATE__ << " " << __TIME__ << "]";
+    std::wcout << L"UKNCBTL emulator console debugger [" << __DATE__ << " " << __TIME__ << "]";
     std::wcout << std::endl;
 }
 
@@ -42,7 +41,7 @@ void PrintUsage()
     std::wcout << std::endl << L"Usage:" << std::endl;
     std::wcout << std::endl
             << L"  Options:" << std::endl
-            << L"    " << OPTIONSTR << L"TODO" << std::endl;
+            << L"    --romdir DIR  Look for uknc_rom.bin in DIR instead of the current directory" << std::endl;
 }
 
 bool ParseCommandLine(std::vector<std::wstring>& wargs)
@@ -50,25 +49,24 @@ bool ParseCommandLine(std::vector<std::wstring>& wargs)
     for (size_t argi = 0; argi < wargs.size(); argi++)
     {
         const std::wstring& warg = wargs[argi];
-        const wchar_t* arg = warg.c_str();
-        if (arg[0] == OPTIONCHAR)
+        if (warg == L"--romdir")
         {
-            if (wcscmp(arg + 1, L"sha1") == 0)
+            if (argi + 1 >= wargs.size() || wargs[argi + 1].empty())
             {
-                //TODO
-            }
-            else
-            {
-                std::wcout << L"Unknown option: " << arg << std::endl;
+                std::wcout << L"Option --romdir requires a directory" << std::endl;
                 return false;
             }
+            g_romDir = wargs[++argi];
+        }
+        else if (warg.compare(0, 2, L"--") == 0)
+        {
+            std::wcout << L"Unknown option: " << warg << std::endl;
+            return false;
         }
         else
         {
-            {
-                std::wcout << L"Unknown parameter: " << arg << std::endl;
-                return false;
-            }
+            std::wcout << L"Unknown parameter: " << warg << std::endl;
+            return false;
         }
     }
 

@@ -22,7 +22,15 @@ UKNCBTL. If not, see <http://www.gnu.org/licenses/>. */
 
 bool AssertFailedLine(const char * lpszFileName, int nLine)
 {
-    DebugPrintFormat(_T("ASSERT in %s at line %n"), lpszFileName, nLine);
+    // __FILE__ is a narrow (char*) string; %d prints the line number. The
+    // original used %n (blocked by the UCRT -> "Incorrect format specifier"
+    // abort) and %s (wrong for char* in the wide build). In the wide build
+    // the char* needs %hs; in the narrow build TCHAR is char, so %s is right.
+#ifdef _UNICODE
+    DebugPrintFormat(_T("ASSERT in %hs at line %d\r\n"), lpszFileName, nLine);
+#else
+    DebugPrintFormat(_T("ASSERT in %s at line %d\r\n"), lpszFileName, nLine);
+#endif
 
     return false;
 }
